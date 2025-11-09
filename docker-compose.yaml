@@ -1,24 +1,54 @@
 volumes:
   static:
+  pgdata_offeradmin:
 
 services:
+  db:
+    image: postgres:16
+    profiles: ["dbstack"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: offeradmin
+    volumes:
+      - pgdata_offeradmin:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -h 127.0.0.1 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
 
   admin_panel:
     build: .
+    profiles: ["dbstack"]
+    environment:
+      DJANGO_SETTINGS_MODULE: offersAdmin.settings.base
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: offeradmin
+      DB_USER: postgres
+      DB_PASSWORD: postgres
     volumes:
       - ./static:/opt/static
       - ./media:/opt/media
-    container_name: admin_panel
-    environment:
-      - DJANGO_SETTINGS_MODULE=offersAdmin.settings.base
-    command: /bin/sh -c "python3 manage.py collectstatic --no-input && python3 manage.py migrate --no-input && gunicorn --bind 0.0.0.0:8000 --workers 2 offersAdmin.wsgi:application"
+    command: >
+      /bin/sh -c "
+      python3 manage.py collectstatic --no-input &&
+      python3 manage.py migrate --no-input &&
+      gunicorn --bind 0.0.0.0:8000 --workers 2 offersAdmin.wsgi:application
+      "
     ports:
       - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   nginx:
     build: ./nginx/conf
-    container_name: nginx
+    profiles: ["dbstack"]
     volumes:
       - ./static:/opt/static
       - ./media:/opt/media
@@ -26,8 +56,55 @@ services:
       - ./nginx/ssl/default:/etc/ssl/default
       - ./nginx/ssl/.well-known:/opt/offersAdmin/.well-known
     ports:
-      - '443:443'
-      - '80:80'
+      - "443:443"
+      - "80:80"
     depends_on:
-      - admin_panel
+      admin_panel:
+        condition: service_started
+    restart: unless-stopped
+
+  offerapi:
+    build:
+      context: ./litestar_svc
+      dockerfile: Dockerfile
+    image: litestar-offerapi:latest
+    container_name: litestar-offerapi
+    profiles: ["local"]
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - ./litestar_svc/logs:/app/logs
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:5000/healthz'); sys.exit(0)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  offerapi_dbstack:
+    build:
+      context: ./litestar_svc
+      dockerfile: Dockerfile
+    image: litestar-offerapi:latest
+    profiles: ["dbstack"]
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/offeradmin
+    volumes:
+      - ./litestar_svc/logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:5000/healthz'); sys.exit(0)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
