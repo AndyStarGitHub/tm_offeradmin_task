@@ -234,3 +234,5 @@ credentials.json
 *.cer
 *.der
 *.priv
+
+litestar_svc/logs/

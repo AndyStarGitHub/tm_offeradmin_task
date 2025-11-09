@@ -1,98 +1,159 @@
-# Проєкт: Offer Admin + Offer API (Django + Litestar)
+# 📦 TM OfferAdmin + Litestar Offer API
 
 Цей проєкт складається з двох частин:
-1. **Адмін-панель (Django)** — для керування стінками оферів та контентом.
-2. **Offer API (Litestar)** — зовнішній сервіс для отримання списку оферів за `token` або `url`.
 
-## 📦 Структура
+1. **Django Admin Panel** — керування оферами та стінками (OfferWall)
+2. **Litestar Offer API** — публічний API для отримання активних оферів по токену або URL.
+
+Обидві частини запускаються локально або в Docker.
+
+---
+
+## 📁 Структура репозиторію
 
 ```
-tm_offeradmin_task/
+litestar_svc/
 │
-├── admin_panel/              # Django адмінка
-├── litestar_svc/             # Litestar Offer API
+├── admin_panel + Django code (корінь)
+│
+├── litestar_svc/        ← окремий сервіс Offer API
 │   ├── app/
-│   ├── logs/                 # Логи API (монтуються в контейнер)
+│   ├── requirements.txt
 │   └── Dockerfile
 │
-├── docker-compose.yaml       # Спільний docker-compose
-├── .env                      # Налаштування доступу до БД, CORS тощо
-└── static/, media/           # Файли для nginx
+├── docker-compose.yml
+├── requirements.txt      ← для Django
+└── .env                  ← налаштування API (буде створено вручну)
 ```
 
 ---
 
-## ⚙️ Передумови
+## ⬇️ Клонування проєкту
 
-- Встановлений **Docker Desktop**
-- PostgreSQL локально *або* буде розгорнутий автоматично (див. два варіанти нижче)
-- Файл **`.env`** у корені проєкту, наприклад:
+```bash
+git clone https://github.com/your-org/litestar_svc.git
+cd litestar_svc
+```
+
+
+```bash
+git clone https://github.com/your-org/litestar_svc.git litestar_svc
+```
+
+---
+
+## 🐍 Віртуальне середовище та залежності
+
+### 1) Створити та активувати `venv`
+
+```bash
+python -m venv .venv
+.\.venv\Scripts\activate
+python -m pip install --upgrade pip
+```
+
+### 2) Встановити залежності Django
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3) Встановити залежності Offer API (необов’язково, якщо запускаєш через Docker)
+
+```bash
+cd litestar_svc\litestar_svc
+pip install -r requirements.txt
+cd ..
+```
+
+### 4) (Рекомендовано) додати до `.gitignore`
+
+```
+.venv/
+litestar_svc/logs/
+```
+
+---
+
+## ⚙️ Створення `.env` для Offer API
+
+Створи файл (або додай в наявний) `litestar_svc/.env`:
 
 ```
 DATABASE_URL=postgresql+psycopg://postgres:postgres@host.docker.internal:5432/offeradmin
-CORS_ORIGINS=*
+ALLOWED_ORIGINS=https://example.com,http://localhost:3000
 ```
 
 ---
 
-## 🚀 Запуск проєкту
+## 🐳 Запуск через Docker
 
-### Варіант 1 — Використовуємо **локальну БД** PostgreSQL
+### Варіант 1) Локальна база PostgreSQL → **профіль `local`**
 
-Переконайтеся, що локальна БД працює й існує база `offeradmin`.
-
-Запуск:
-
-```
+```bash
 docker compose --profile local up --build
 ```
 
-`offerapi` підключиться до локальної БД за `DATABASE_URL` з `.env`.
-
 ---
 
-### Варіант 2 — Підняти **PostgreSQL разом із сервісом** у Docker
+### Варіант 2) Повний стек (Django + Nginx + API + свій Postgres) → **профіль `dbstack`**
 
-```
+```bash
 docker compose --profile dbstack up --build
 ```
 
-У цьому випадку `offerapi` сам підключиться до контейнера `db`.
+Після запуску:
+
+- Admin Panel: http://127.0.0.1:8000
+- Offer API: http://127.0.0.1:5000
 
 ---
 
-## 🔗 Корисні URL
+## 🧪 Додавання перших даних у порожню БД
 
-| Сервіс | URL | Опис                                    |
-|-------|-----|-----------------------------------------|
-| Django Admin | http://127.0.0.1:8000/admin/ | Адмін-панель                            |
-| API — перевірка роботи | http://127.0.0.1:5000/healthz | Сервіс живий                            |
-| Імена доступних оферів | http://127.0.0.1:5000/offerwalls/get_offer_names/ | Повертає список можливих значень `name` |
-| Отримати стінку за token | http://127.0.0.1:5000/offerwalls/`<token>` | Повертає офери для конкретної стінки    |
-| Отримати стінку за URL | http://127.0.0.1:5000/offerwalls/by-url?url=`https://example.com` | Повертає офери для url                  |
+```bash
+python manage.py shell
+```
+
+```python
+import uuid
+from admin_panel.models import Offer, OfferWall, OfferWallOffer, OfferChoices
+
+offer = Offer.objects.create(
+    uuid=uuid.uuid4(),
+    url="https://loanplus.com/",
+    is_active=True,
+    name=OfferChoices.Loanplus,
+    sum_to="10000",
+    term_to=30,
+    percent_rate=5,
+)
+
+wall = OfferWall.objects.create(
+    token=uuid.uuid4(),
+    name="Sample OfferWall",
+    url="https://example.com/",
+    description="A sample offer wall",
+)
+
+OfferWallOffer.objects.create(
+    offer_wall=wall,
+    offer=offer,
+    order=1,
+)
+
+print("OfferWall token:", wall.token)
+exit()
+```
 
 ---
 
-## 📌 Нюанси
+## 🌐 Перевірка API
 
-- У таблицях використовується **UUID** як ключ для стінки та оферів.
-- API **автоматично нормалізує URL**: наприклад, `example.com` та `example.com/` будуть оброблені однаково.
-- Логи API пишуться у: `./litestar_svc/logs`
-
----
-
-## 🛑 Зупинка проєкту
-
-```
-docker compose down
-```
-
----
-
-## 🧹 Повне очищення контейнерів + даних БД у профілі `dbstack`
-
-```
-docker compose --profile dbstack down -v
-```
+| Опис | Запит |
+|------|-------|
+| Список активних оферів | `GET http://127.0.0.1:5000/offerwalls/get_offer_names/` |
+| Стінка по токену | `GET http://127.0.0.1:5000/offerwalls/<token>` |
+| Стінка по URL (краще для прод) | `GET http://127.0.0.1:5000/offerwalls/by-url?url=https://example.com/` |
 
 ---
