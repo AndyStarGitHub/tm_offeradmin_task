@@ -12,7 +12,7 @@
 ## 📁 Структура репозиторію
 
 ```
-litestar_svc/
+tm_offeradmin_task/
 │
 ├── admin_panel + Django code (корінь)
 │
@@ -31,13 +31,14 @@ litestar_svc/
 ## ⬇️ Клонування проєкту
 
 ```bash
-git clone https://github.com/your-org/litestar_svc.git
-cd litestar_svc
+git clone https://github.com/your-org/tm_offeradmin_task.git
+cd tm_offeradmin_task
 ```
 
+> Якщо `litestar_svc` є в окремому репозиторії — його потрібно **вставити всередину** `tm_offeradmin_task`:
 
 ```bash
-git clone https://github.com/your-org/litestar_svc.git litestar_svc
+git clone https://github.com/AndyStarGitHub/tm_offeradmin_task.git
 ```
 
 ---
@@ -61,23 +62,15 @@ pip install -r requirements.txt
 ### 3) Встановити залежності Offer API (необов’язково, якщо запускаєш через Docker)
 
 ```bash
-cd litestar_svc\litestar_svc
+cd litestar_svc
 pip install -r requirements.txt
 cd ..
 ```
 
-### 4) (Рекомендовано) додати до `.gitignore`
-
-```
-.venv/
-litestar_svc/logs/
-```
-
 ---
 
-## ⚙️ Створення `.env` для Offer API
+## ⚙️ Додати в `.env` для Offer API
 
-Створи файл (або додай в наявний) `litestar_svc/.env`:
 
 ```
 DATABASE_URL=postgresql+psycopg://postgres:postgres@host.docker.internal:5432/offeradmin
